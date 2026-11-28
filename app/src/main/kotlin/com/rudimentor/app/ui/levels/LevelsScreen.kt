@@ -1,6 +1,7 @@
 package com.rudimentor.app.ui.levels
 
 import com.rudimentor.app.ui.component.ScreenInsets
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.rudimentor.app.ui.component.isLandscape
 import androidx.compose.ui.unit.DpOffset
@@ -573,80 +574,124 @@ private fun RankDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = DIALOG_MARGIN)
-                .clip(RoundedCornerShape(20.dp))
-                .background(RudiColors.SurfaceAlt)
-                .border(1.dp, RudiColors.Line, RoundedCornerShape(20.dp))
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.levels_rank_dialog_title).uppercase(),
-                style = RudiTextStyles.Timer,
-                color = RudiColors.Text,
-            )
-            // The art is a square canvas whose drawing lives in the middle half of it, so a
-            // square slot spent a third of the dialog height on transparent pixels (decision
-            // 163). The slot is a band instead and the picture is cropped to it: the width
-            // still sets the scale, so the drum keeps the size it had, and only the empty rows
-            // above and below it are cut.
-            Image(
-                painter = painterResource(rankArt(pending)),
-                contentDescription = stringResource(R.string.levels_rank_art_cd, pending.displayName),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(RANK_ART_RATIO),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PracticeRank.entries.forEach { option ->
-                    val selected = option == pending
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) RudiColors.BrickBright else RudiColors.Line,
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            .clickable { pending = option }
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                    ) {
-                        Text(
-                            text = option.displayName.uppercase(),
-                            style = RudiTextStyles.Timer,
-                            color = if (selected) RudiColors.Text else RudiColors.Muted,
+        RankPicker(
+            pending = pending,
+            onPick = { pending = it },
+            onCancel = onDismiss,
+            onConfirm = { onConfirm(pending) },
+            landscape = isLandscape(),
+        )
+    }
+}
+
+/**
+ * The card of [RankDialog]. Upright the art spans the width above the rows. On its side the
+ * same full-width art was about 490 dp high on a screen of 410, and the rows and buttons were
+ * pushed off the bottom with no way to reach them: there the art stands on the left at the
+ * height of the rows, the rows on the right, and the card scrolls if even that does not fit
+ * (decision 261).
+ */
+@Composable
+internal fun RankPicker(
+    pending: PracticeRank,
+    onPick: (PracticeRank) -> Unit,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    landscape: Boolean,
+) {
+    val art: @Composable (Modifier) -> Unit = { modifier ->
+        // The art is a square canvas whose drawing lives in the middle half of it, so a
+        // square slot spent a third of the dialog height on transparent pixels (decision
+        // 163). The slot is a band instead and the picture is cropped to it: the width
+        // still sets the scale, so the drum keeps the size it had, and only the empty rows
+        // above and below it are cut.
+        Image(
+            painter = painterResource(rankArt(pending)),
+            contentDescription = stringResource(R.string.levels_rank_art_cd, pending.displayName),
+            contentScale = ContentScale.Crop,
+            modifier = modifier.aspectRatio(RANK_ART_RATIO),
+        )
+    }
+    val rows: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PracticeRank.entries.forEach { option ->
+                val selected = option == pending
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) RudiColors.BrickBright else RudiColors.Line,
+                            shape = RoundedCornerShape(10.dp),
                         )
-                        Text(
-                            // Tempo and density belong to the level, not the rank: the
-                            // card describes the step, the level card gives the numbers.
-                            text = stringResource(option.description),
-                            style = RudiTextStyles.RowNumber,
-                            color = RudiColors.Muted,
-                        )
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(R.string.levels_rank_cancel), color = RudiColors.Muted)
-                }
-                TextButton(onClick = { onConfirm(pending) }) {
+                        .clickable { onPick(option) }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                ) {
                     Text(
-                        text = stringResource(R.string.levels_rank_confirm),
-                        color = RudiColors.BrickBright,
+                        text = option.displayName.uppercase(),
+                        style = RudiTextStyles.Timer,
+                        color = if (selected) RudiColors.Text else RudiColors.Muted,
+                    )
+                    Text(
+                        // Tempo and density belong to the level, not the rank: the
+                        // card describes the step, the level card gives the numbers.
+                        text = stringResource(option.description),
+                        style = RudiTextStyles.RowNumber,
+                        color = RudiColors.Muted,
                     )
                 }
             }
         }
     }
+
+    Column(
+        modifier = Modifier
+            .then(if (landscape) Modifier.widthIn(max = RANK_DIALOG_LANDSCAPE_WIDTH) else Modifier)
+            .fillMaxWidth()
+            .padding(horizontal = DIALOG_MARGIN)
+            .clip(RoundedCornerShape(20.dp))
+            .background(RudiColors.SurfaceAlt)
+            .border(1.dp, RudiColors.Line, RoundedCornerShape(20.dp))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.levels_rank_dialog_title).uppercase(),
+            style = RudiTextStyles.Timer,
+            color = RudiColors.Text,
+        )
+        if (landscape) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                art(Modifier.weight(0.42f))
+                rows(Modifier.weight(0.58f))
+            }
+        } else {
+            art(Modifier.fillMaxWidth())
+            rows(Modifier)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(onClick = onCancel) {
+                Text(text = stringResource(R.string.levels_rank_cancel), color = RudiColors.Muted)
+            }
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(R.string.levels_rank_confirm),
+                    color = RudiColors.BrickBright,
+                )
+            }
+        }
+    }
 }
+
+/** On its side the picker does not need the whole width of the phone. */
+private val RANK_DIALOG_LANDSCAPE_WIDTH = 720.dp
 
 /** Material keeps 28.dp between a dialog and the screen edge; the window keeps the rest. */
 private val DIALOG_MARGIN = 24.dp

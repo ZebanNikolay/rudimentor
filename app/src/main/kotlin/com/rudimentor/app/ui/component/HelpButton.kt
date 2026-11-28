@@ -1,6 +1,8 @@
 package com.rudimentor.app.ui.component
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,10 +64,14 @@ fun HelpButton(
                 )
             },
             text = {
+                // The longest bodies run to eight lines; on a phone on its side that is more
+                // than the dialog has, and the Material dialog clips its text instead of
+                // scrolling it (decision 261).
                 Text(
                     text = body,
                     style = MaterialTheme.typography.bodyMedium,
                     color = RudiColors.Text,
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
                 )
             },
             confirmButton = {
