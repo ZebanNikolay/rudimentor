@@ -614,7 +614,9 @@ internal fun RankPicker(
     }
     val rows: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PracticeRank.entries.forEach { option ->
+            // Hardest on top, easiest at the bottom: the list climbs the way the level map
+            // grows (decision 262).
+            PracticeRank.entries.asReversed().forEach { option ->
                 val selected = option == pending
                 Column(
                     modifier = Modifier
